@@ -68,7 +68,7 @@ check_header() {
     local headers
     headers=$(curl_resolved "$host" 443 "$url" -I --max-time "$timeout")
 
-    if echo "$headers" | grep -qi "^$header:"; then
+    if grep -qi "^$header:" <<<"$headers"; then
         return 0
     else
         return 1
@@ -201,7 +201,7 @@ if [[ -n "$cert_info" ]]; then
 
     # Check if it's a wildcard cert
     cert_subject=$(echo | openssl s_client -servername "traefik.${DOMAIN}" -connect "$cert_connect" 2>/dev/null | openssl x509 -noout -subject 2>/dev/null)
-    if echo "$cert_subject" | grep -q "\*\.${DOMAIN}"; then
+    if grep -q "\*\.${DOMAIN}" <<<"$cert_subject"; then
         print_result "Wildcard certificate (*.${DOMAIN})" "PASS"
     fi
 else
