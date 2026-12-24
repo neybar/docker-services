@@ -36,7 +36,7 @@ sudo mkdir -p "$D/restore"
 docker run --rm --entrypoint dolt -w /restore \
   -v /mnt/docker/dolt/backups/native/<prefix>:/backup:ro \
   -v "$D/restore":/restore \
-  dolthub/dolt-sql-server:2.6.1 backup restore file:///backup <prefix>
+  dolthub/dolt-sql-server:2.9.1 backup restore file:///backup <prefix>
 sudo mv "$D/data/<prefix>" "$D/restore/<prefix>.old" 2>/dev/null || true
 sudo mv "$D/restore/<prefix>" "$D/data/<prefix>"
 docker compose up -d dolt

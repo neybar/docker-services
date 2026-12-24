@@ -450,7 +450,7 @@ services:
   # secure_file_priv is an empty tmpfs at /secure-priv (nothing to persist).
   dolt:
     container_name: dolt
-    image: dolthub/dolt-sql-server:2.6.1
+    image: dolthub/dolt-sql-server:2.9.1
     restart: unless-stopped
     # Guard, then the image entrypoint. With no single *.yaml in servercfg.d the image starts on its defaults:
     # plaintext on 0.0.0.0, with the existing users in /var/lib/dolt. Refuse instead.

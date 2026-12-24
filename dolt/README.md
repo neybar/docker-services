@@ -1,6 +1,6 @@
 # Dolt (Beads server)
 
-Shared Dolt sql-server for `bd` (Beads) on several machines: `dolthub/dolt-sql-server:2.6.1`, MySQL protocol, TLS
+Shared Dolt sql-server for `bd` (Beads) on several machines: `dolthub/dolt-sql-server:2.9.1`, MySQL protocol, TLS
 required, no Traefik/Authelia. Restore: [RESTORE.md](RESTORE.md). Bring-up on a fresh host: `REBUILD.md` §7. Rules for
 agents (claiming, credentials): `AGENTS.md`, "Beads in this repo", and `dolt/AGENTS.md`.
 
@@ -78,13 +78,42 @@ Upstream is `gastownhall/beads` (`steveyegge/beads` redirects there). Every clie
   which would put the password in the server's `Access denied` errors.
 - bd sends usage metrics by default; run `bd metrics off` per user.
 
+### Check versions during maintenance
+
+Run `./scripts/check-dolt-versions.sh` from the deployment checkout with Docker, jq, GitHub CLI
+and the configured Beads client. Set `BD` to test a staged binary. It compares installed
+versions with upstream releases and checks a read against each database. A nonzero exit
+means review the output. It never applies updates. Run it whenever maintaining the homelab
+and before accepting a client upgrade on any machine.
+
 ### Schema migrations
 
-`bd init` and other commands refuse to migrate a server database that already has a schema (after a bd upgrade, or a
-half-finished init), because that promotes the schema for every client at once. After every client is upgraded, run
-`bd migrate schema` once from a set-up workspace; for a half-finished init with no other clients,
-`BD_ALLOW_REMOTE_MIGRATE=1 bd init …` inline, for that one run. Never persist `BD_ALLOW_REMOTE_MIGRATE` in a shell
-profile or the repo.
+Dolt image upgrades and Beads schema changes are separate operations. A newer server
+image alone cannot fix a Beads schema mismatch. For the 1.3.4 to 1.4.2 transition, expect
+schema 66 to become 74. Older clients will refuse the upgraded databases.
+
+1. Inventory interactive clients, hooks, bots and scheduled jobs. Stage the same verified
+   Beads release everywhere and retain the prior binary. Arrange a write freeze and
+   a single operator. Keep old clients available until the freeze.
+2. Before merging the image bump, pause writers and run `./scripts/dolt-prebackup.sh`.
+   Preserve a dated, access-restricted copy of the native backups, SQL and grants outside
+   the nightly overwrite path. Record schema versions, issue counts and memory checks.
+   Restore and rehearse on an isolated network with no production credentials. Dolt
+   needs a writable copy of the snapshot for its lock file. See [RESTORE.md](RESTORE.md).
+3. Have the owner merge the reviewed image update. Wait for deployment, run
+   `./scripts/validate-dolt.sh` and confirm the old client can still read every project.
+   Stop here on failure. Do not combine a broken server rollout with schema changes.
+4. Switch clients together. Use each project’s own configured workspace and confirm the server
+   and database name before every migration. Direct connections reject `--database`. As the designated operator only, run
+   `bd migrate schema --force` once per database. Never persist
+   `BD_ALLOW_REMOTE_MIGRATE`. Stop on the first error and keep writers paused.
+5. Verify actual schema versions with the version check, compare issue and memory records,
+   and run `bd ready` and `bd memories` in each workspace. Check hooks and client versions
+   before resuming writes. Update the recorded client pin here and in `AGENTS.md`.
+6. If rollback is necessary, keep writes frozen, preserve the failed state, and restore
+   pre-upgrade native snapshots with the previous image and matching clients. Validate
+   grants, TLS and project reads before restarting jobs. Reverting only the image does
+   not reverse schema changes. After writes resume, reconcile newer data before any restore.
 
 ## Backup
 
