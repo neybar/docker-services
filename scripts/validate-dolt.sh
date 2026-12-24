@@ -104,7 +104,7 @@ started=""
 [[ -n "$container_id" ]] && started=$(docker inspect -f '{{.State.StartedAt}}' "$container_id" 2>/dev/null)
 if [[ -z "$started" ]]; then
     print_result "Init did not run on this boot" "FAIL" "No dolt container"
-elif docker compose logs --no-log-prefix --since "$started" dolt 2>&1 | grep -q '/docker-entrypoint-initdb.d/'; then
+elif docker compose logs --no-log-prefix --since "$started" dolt 2>&1 | grep '/docker-entrypoint-initdb.d/' >/dev/null; then
     print_result "Init did not run on this boot" "FAIL" "Init ran: expected only on the first start of an empty $(nvme_target_path "$PROJECT_DIR" dolt data)"
 else
     print_result "Init did not run on this boot" "PASS"

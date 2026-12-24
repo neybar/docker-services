@@ -2,7 +2,7 @@
 
 How the service is set up (NAS config, local data, guard, privileges, backup cron): [README.md](README.md). Bring-up on a fresh host: `REBUILD.md` §7.
 
-Run everything from the deploy checkout on orcrist. None of these procedures has been exercised end to end yet.
+Run everything from the deploy checkout on orcrist. Native restore was rehearsed in an isolated container. A full production rollback has not been exercised.
 
 ## What the backup holds
 
@@ -25,25 +25,30 @@ This loses history: the dump is the working set only.
 
 ## Databases with history (native backup)
 
-`backup restore` needs nothing else to have the data directory open, so stop dolt first. The image's entrypoint starts a server, so override it:
-
-The data directory is `$NVME_DIR/dolt/data` (`NVME_DIR` defaults to `/usr/local/docker`; see `REBUILD.md` §5). `restore/` sits next to it, on the same filesystem, so the `mv`s are renames:
+Restore into a new staging directory beside the live data, then stop the server before
+swapping directories on the same filesystem. Use the configured `NVME_DIR` (see `REBUILD.md` §5).
 
 ```bash
 D=/usr/local/docker/dolt      # $NVME_DIR/dolt
-docker compose stop dolt
-sudo mkdir -p "$D/restore"
-docker run --rm --entrypoint dolt -w /restore \
-  -v /mnt/docker/dolt/backups/native/<prefix>:/backup:ro \
-  -v "$D/restore":/restore \
-  dolthub/dolt-sql-server:2.6.1 backup restore file:///backup <prefix>
-sudo mv "$D/data/<prefix>" "$D/restore/<prefix>.old" 2>/dev/null || true
-sudo mv "$D/restore/<prefix>" "$D/data/<prefix>"
+db=example_db                 # replace with the project database name
+snapshot=/mnt/docker/dolt/backups/native   # select the intended backup generation
+# Restore needs a writable LOCK file. Always stage a private copy, never mount
+# the only backup writable. Use the prior image when rolling back a release.
+stage=$(sudo mktemp -d "$D/restore.XXXXXX") || exit 1
+sudo cp -R "$snapshot/$db" "$stage/snapshot" || exit 1
+docker run --rm --network none --entrypoint dolt -w /restore \
+  -v "$stage":/restore \
+  dolthub/dolt-sql-server:2.9.1 backup restore file:///restore/snapshot "$db" || exit 1
+docker compose stop dolt || exit 1
+if sudo test -d "$D/data/$db"; then
+  sudo mv "$D/data/$db" "$stage/previous" || exit 1
+fi
+sudo mv "$stage/$db" "$D/data/$db" || exit 1
 docker compose up -d dolt
-./scripts/dolt-add-db.sh <prefix>     # re-grants beads; CREATE DATABASE IF NOT EXISTS is a no-op
+./scripts/dolt-add-db.sh "$db"        # re-grants beads; CREATE DATABASE IF NOT EXISTS is a no-op
 ```
 
-Delete `$NVME_DIR/dolt/restore` once the restored data checks out.
+Keep the staging path and previous database until recovery has been verified.
 
 ## Whole data directory lost
 

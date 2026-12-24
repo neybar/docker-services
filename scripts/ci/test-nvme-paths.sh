@@ -162,7 +162,7 @@ before=$(snapshot "$t")
 out=$(fake "$t" "$MIGRATE" 2>&1); rc=$?
 ok "migrate dry run: exit 0" "$rc" "$out"
 ok "migrate dry run: changes nothing, no compose call" "$([[ "$(snapshot "$t")" == "$before" ]] && echo 0 || echo 1)" "$out"
-ok "migrate dry run: prints each move" "$(grep -c -- '-> move' <<<"$out" | grep -qx 3 && grep -q -- '-> create empty' <<<"$out" && echo 0 || echo 1)" "$out"
+ok "migrate dry run: prints each move" "$([[ $(grep -c -- '-> move' <<<"$out") == 3 ]] && grep -q -- '-> create empty' <<<"$out" && echo 0 || echo 1)" "$out"
 
 if ((EUID != 0)); then
     out=$(fake "$t" "$MIGRATE" --apply 2>&1); rc=$?
