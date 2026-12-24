@@ -127,9 +127,9 @@ writes the block: never edit between its markers. The Claude block is removed on
   in a committed file, or a logged command line. Never set `BEADS_DOLT_CREDENTIAL_COMMAND` (bd 1.3.2 sends its output
   as the MySQL *username*, leaking it into server errors). Client setup: `dolt/README.md`.
 - **Server unreachable** (e.g. a cloud VM off the LAN/tailnet): never `bd init` or create a local or embedded database
-  (it splits the history). Do the work; note in the PR what to file, claim or close.
+  (it splits the history). Restore access before dependent work. Check the client version, trusted host and port, then retry the query.
 - **Never commit `.beads/issues.jsonl`** (or any JSONL export). The server is the source of truth.
-- **One bd version** on every client (currently 1.3.4): upgrading one can force a schema migration on all.
+- **One bd version** on every client (currently 1.4.2, schema 74): upgrading one can force a schema migration on all.
 - **Schema migrations** hit every client at once: never migrate the shared schema casually, and never persist
   `BD_ALLOW_REMOTE_MIGRATE`. Procedure: "Schema migrations" in `dolt/README.md`.
 - **Routing**: leaf issues carry tier:/effort:/needs-human/live-risk labels; see `bd memories agent-routing-labels`.

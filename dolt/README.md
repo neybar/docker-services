@@ -67,10 +67,13 @@ restarts dolt only when the cert changed. The restart is `POST /containers/dolt/
 ## bd clients
 
 Upstream is `gastownhall/beads` (`steveyegge/beads` redirects there). Every client stays on the same bd version
-(currently 1.3.4).
+(currently 1.4.2, schema 74). Check `command -v bd` and `bd version` on each client, including bots and hooks.
 
 - Per user: `BEADS_DOLT_SERVER_{MODE=1,HOST=dolt.<domain>,PORT=3307,USER=beads,TLS=1}` and `BEADS_DOLT_AUTO_START=0`.
-  `TLS=1` verifies the cert against `HOST`.
+  `TLS=1` verifies the cert against `HOST`. Set the verified host and port in the user
+  environment before first use in a workspace. Beads 1.4.2 requires private confirmation
+  of the destination before sending credentials. For noninteractive clients, pin
+  `dolt.port: 3307` in `~/.config/bd/config.yaml` and verify a read from each workspace.
 - Day-to-day commands read the password from `~/.config/beads/credentials` (mode 600, `[dolt.<domain>:3307]` then
   `password = …`).
 - `bd init` ignores that file: pass `BEADS_DOLT_PASSWORD` inline for the init run only.
@@ -81,7 +84,9 @@ Upstream is `gastownhall/beads` (`steveyegge/beads` redirects there). Every clie
 ### Check versions during maintenance
 
 Run `./scripts/check-dolt-versions.sh` from the deployment checkout with Docker, jq, GitHub CLI
-and the configured Beads client. Set `BD` to test a staged binary. It compares installed
+and the configured Beads client. The check creates fresh temporary workspaces.
+Supply `BEADS_DOLT_SERVER_HOST`, `BEADS_DOLT_SERVER_PORT` and `BEADS_DOLT_SERVER_TLS`
+from the trusted user environment even when existing projects already work. Set `BD` to test a staged binary. It compares installed
 versions with upstream releases and checks a read against each database. A nonzero exit
 means review the output. It never applies updates. Run it whenever maintaining the homelab
 and before accepting a client upgrade on any machine.
@@ -89,8 +94,8 @@ and before accepting a client upgrade on any machine.
 ### Schema migrations
 
 Dolt image upgrades and Beads schema changes are separate operations. A newer server
-image alone cannot fix a Beads schema mismatch. For the 1.3.4 to 1.4.2 transition, expect
-schema 66 to become 74. Older clients will refuse the upgraded databases.
+image alone cannot fix a Beads schema mismatch. The 1.3.4 to 1.4.2 transition upgraded
+schema 66 to 74. Older clients will refuse the upgraded databases.
 
 1. Inventory interactive clients, hooks, bots and scheduled jobs. Stage the same verified
    Beads release everywhere and retain the prior binary. Arrange a write freeze and
